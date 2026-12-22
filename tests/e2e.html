@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="utf-8"><title>E2E Mental Math</title></head>
+<body>
+<pre id="out">RUNNING</pre>
+<iframe id="f" style="width:390px;height:844px"></iframe>
+<script>
+// Harus dibuka lewat http (server lokal) agar iframe se-origin.
+(function () {
+  var f = document.getElementById('f'), log = [], errors = [];
+  function out(s) { document.getElementById('out').textContent = s; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function evalText(text) {
+    var m = text.match(/^(\d+)% dari (\d+)$/);
+    if (m) return Number(m[1]) / 100 * Number(m[2]);
+    return Function('return (' + text.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/²/g, '**2') + ')')();
+  }
+  function W() { return f.contentWindow; }
+  function D() { return f.contentDocument; }
+  function load(hash) {
+    return new Promise(function (res) {
+      f.onload = function () { W().onerror = function (m) { errors.push(String(m)); }; res(); };
+      f.src = '../index.html?t=' + Date.now() + hash;
+    });
+  }
+  function press(k) { D().querySelector('.keypad button[data-k="' + k + '"]').click(); }
+  async function answerAll(wrongAt) {
+    var n = 0;
+    while (D().querySelector('.problem')) {
+      var t = D().querySelector('.problem').textContent.replace(/ =$/, '');
+      var a = Math.round(evalText(t));
+      if (wrongAt && wrongAt.indexOf(n) >= 0) a = a + 1;
+      String(a).split('').forEach(press);
+      press('ok');
+      n++;
+      await sleep(n && wrongAt && wrongAt.indexOf(n - 1) >= 0 ? 1700 : 650);
+    }
+    return n;
+  }
+  function check(cond, msg) { log.push((cond ? 'ok   ' : 'FAIL ') + msg); out(log.join('\n') + '\nRUNNING'); }
+
+  (async function () {
+    try {
+      await load('#home');
+      W().localStorage.clear();
+      await load('#home');
+      check(/0/.test(D().querySelector('.streak').textContent), 'home shows streak 0');
+
+      // kosong tidak dihitung
+      W().location.hash = '#session/lesson-add'; await sleep(200);
+      press('ok'); await sleep(100);
+      check(D().querySelector('.keypad') && /1\/10/.test(D().body.textContent), 'empty OK ignored');
+
+      var n = await answerAll([]);
+      check(n === 10, 'lesson session has 10 problems (' + n + ')');
+      var st = JSON.parse(W().localStorage.getItem('mm.v1'));
+      check(st.completed.indexOf('add') >= 0, 'lesson add completed');
+      check(/Pelajaran selesai/.test(D().body.textContent), 'lesson completion message');
+
+      W().location.hash = '#lessons'; await sleep(200);
+      check(!D().querySelectorAll('.lesson-item')[1].classList.contains('locked'), 'lesson 2 unlocked');
+      check(D().querySelectorAll('.lesson-item')[2].classList.contains('locked'), 'lesson 3 still locked');
+
+      W().location.hash = '#session/daily'; await sleep(200);
+      n = await answerAll([0, 1]);
+      check(n === 20, 'daily has 20 problems (' + n + ')');
+      st = JSON.parse(W().localStorage.getItem('mm.v1'));
+      check(st.streak === 1, 'streak 1 after daily');
+      var key = W().MM.store.dateKey(new Date());
+      check(st.days[key] && st.days[key].count === 20 && st.days[key].correct === 18, 'day recorded 18/20');
+      check(/18\/20/.test(D().body.textContent), 'summary shows 18/20');
+      check(D().querySelectorAll('.wrong-list li').length === 2, 'summary lists 2 wrong');
+      check(st.stats.add && st.stats.add.n >= 10, 'stats recorded');
+
+      check(W().location.hash === '#home', 'after finish URL is #home (back will not restart session) — got ' + W().location.hash);
+      D().querySelector('.btn[data-go="#home"]').click(); await sleep(200);
+      check(/1/.test(D().querySelector('.streak').textContent), 'home streak 1');
+      check(/selesai/.test(D().querySelector('.btn.primary').textContent), 'daily marked done');
+      check(D().querySelector('.cal .on'), 'calendar marks today');
+
+      W().location.hash = '#stats'; await sleep(200);
+      check(D().querySelectorAll('table tr').length > 1, 'stats table filled');
+
+      // timer timeout
+      W().location.hash = '#session/free-x11-1-10-5'; await sleep(5600);
+      check(/Waktu habis/.test(D().getElementById('fb') ? D().getElementById('fb').textContent : ''), 'timer timeout marks wrong');
+
+      // tombol kembali (hashchange) di tengah sesi: konfirmasi ditolak -> tetap di sesi
+      W().confirm = function () { return true; }; // keluar dari sesi timer
+      W().location.hash = '#session/lesson-sub'; await sleep(200);
+      String(Math.round(evalText(D().querySelector('.problem').textContent.replace(/ =$/, '')))).split('').forEach(press);
+      press('ok'); await sleep(700);
+      var asked = 0; W().confirm = function () { asked++; return false; };
+      W().history.back(); await sleep(300);
+      check(asked === 1 && D().querySelector('.keypad') && /2\/10/.test(D().body.textContent), 'back mid-session asks and stays (asked=' + asked + ')');
+      W().confirm = function () { return true; };
+      W().location.hash = '#lessons'; await sleep(300);
+      check(D().querySelector('.lesson-item') && !D().querySelector('.keypad'), 'confirm yes leaves session');
+
+      // sesi harian dimulai 23:58, selesai 00:02 -> dicatat di hari mulai
+      await load('#home');
+      W().localStorage.clear();
+      await load('#home');
+      var RealDate = W().Date, fake = { t: new RealDate(2026, 5, 10, 23, 58).getTime() - RealDate.now() };
+      var FakeDate = function () {
+        if (arguments.length) return new (Function.prototype.bind.apply(RealDate, [null].concat([].slice.call(arguments))))();
+        return new RealDate(RealDate.now() + fake.t);
+      };
+      FakeDate.now = function () { return RealDate.now() + fake.t; };
+      FakeDate.UTC = RealDate.UTC; FakeDate.prototype = RealDate.prototype;
+      W().Date = FakeDate;
+      W().location.hash = '#session/daily'; await sleep(200);
+      fake.t = new RealDate(2026, 5, 11, 0, 2).getTime() - RealDate.now();
+      await answerAll([]);
+      st = JSON.parse(W().localStorage.getItem('mm.v1'));
+      check(st.days['2026-06-10'] && !st.days['2026-06-11'], 'session crossing midnight counted on start day ' + JSON.stringify(Object.keys(st.days)));
+      W().Date = RealDate;
+
+      check(errors.length === 0, 'no JS errors ' + JSON.stringify(errors));
+    } catch (e) { log.push('FAIL exception ' + e.message); }
+    var fails = log.filter(function (l) { return l.indexOf('FAIL') === 0; }).length;
+    out(log.join('\n') + '\n' + (fails ? 'FAIL ' + fails : 'PASS ' + log.length + '/' + log.length));
+  })();
+})();
+</script>
+</body>
+</html>
