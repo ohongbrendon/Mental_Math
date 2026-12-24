@@ -22,7 +22,8 @@
   // ---------- Task 1: generators ----------
   test('generators: MM.gen exists', function () { assert(MM.gen && MM.gen.make, 'MM.gen.make missing'); });
 
-  var TYPES = ['add', 'sub', 'mul', 'div', 'x11', 'sq5', 'x9', 'x5', 'near100', 'mul2d', 'pct'];
+  var TYPES = ['add', 'sub', 'mul', 'div', 'x11', 'sq5', 'x9', 'x5', 'near100', 'mul2d', 'pct',
+    'x4', 'x15', 'from100', 'sum10', 'diffsq', 'sq2d', 'cross', 'div5'];
   test('generators: types list', function () {
     assertEq(MM.gen.types.map(function (t) { return t.id; }), TYPES);
     MM.gen.types.forEach(function (t) { assert(t.name && t.name.length, 'name for ' + t.id); });
@@ -43,6 +44,14 @@
           if (type === 'x9') assert(ops.indexOf(9) >= 0 || ops.indexOf(99) >= 0, 'x9 ' + p.text);
           if (type === 'x5') assert(ops.indexOf(5) >= 0 || ops.indexOf(25) >= 0 || ops.indexOf(50) >= 0, 'x5 ' + p.text);
           if (type === 'near100') assert(ops.every(function (o) { return o >= 90 && o <= 110; }), 'near100 ' + p.text);
+          if (type === 'x4') assert(ops[1] === 4 || ops[1] === 8, 'x4 ' + p.text);
+          if (type === 'x15') assert(ops[1] === 15, 'x15 ' + p.text);
+          if (type === 'from100') assert([100, 1000, 10000].indexOf(ops[0]) >= 0 && ops[1] < ops[0] && ops[1] > ops[0] / 10, 'from100 ' + p.text);
+          if (type === 'sum10') assert(Math.floor(ops[0] / 10) === Math.floor(ops[1] / 10) && ops[0] % 10 + ops[1] % 10 === 10, 'sum10 ' + p.text);
+          if (type === 'diffsq') assert(ops[0] !== ops[1] && (ops[0] + ops[1]) % 20 === 0, 'diffsq ' + p.text);
+          if (type === 'sq2d') assert(ops[0] >= 11 && ops[0] <= 99 && ops[0] % 10 !== 0, 'sq2d ' + p.text);
+          if (type === 'cross') assert(ops.every(function (o) { return o >= 11 && o <= 99; }), 'cross ' + p.text);
+          if (type === 'div5') assert(ops[1] === 5 || ops[1] === 25, 'div5 ' + p.text);
         }
       });
     });
@@ -90,14 +99,15 @@
   // ---------- Task 2: lessons & daily ----------
   {
     test('lessons: 10 lessons with valid practiceType', function () {
-      assertEq(MM.lessons.length, 10);
+      assertEq(MM.lessons.length, 18);
       var ids = MM.gen.types.map(function (t) { return t.id; });
       MM.lessons.forEach(function (l) {
         assert(l.id && l.title && l.summary && l.steps.length && l.example && l.example.walk.length, 'fields ' + l.id);
         assert(ids.indexOf(l.practiceType) >= 0, 'practiceType ' + l.practiceType);
       });
       assertEq(MM.lessons.map(function (l) { return l.practiceType; }),
-        ['add', 'sub', 'x5', 'x9', 'x11', 'sq5', 'near100', 'mul2d', 'div', 'pct']);
+        ['add', 'sub', 'x5', 'x9', 'x11', 'sq5', 'near100', 'mul2d', 'div', 'pct',
+         'x4', 'x15', 'from100', 'sum10', 'diffsq', 'sq2d', 'cross', 'div5']);
     });
     test('daily: build with nothing completed -> 20 items', function () {
       var s = MM.daily.build({ completed: [], levels: {} });
@@ -114,8 +124,8 @@
     test('daily: all lessons done -> focus rotates by day', function () {
       var all = MM.lessons.map(function (l) { return l.id; });
       var seen = {};
-      for (var d = 1; d <= 10; d++) seen[MM.daily.build({ completed: all }, null, new Date(2026, 11, d, 9)).focusType] = 1;
-      assertEq(Object.keys(seen).length, 10);
+      for (var d = 1; d <= 18; d++) seen[MM.daily.build({ completed: all }, null, new Date(2026, 11, d, 9)).focusType] = 1;
+      assertEq(Object.keys(seen).length, 18);
       var a = MM.daily.build({ completed: all }, null, new Date(2026, 11, 5, 1)).focusType;
       var b = MM.daily.build({ completed: all }, null, new Date(2026, 11, 5, 23)).focusType;
       assertEq(a, b, 'same day same focus');

@@ -147,6 +147,126 @@
         problem: '15% dari 80',
         walk: ['10% dari 80 = 8', '5% = setengahnya = 4', '8 + 4 = 12', 'Jawaban: 12']
       }
+    },
+    {
+      id: 'x4', practiceType: 'x4', level: 1, practiceLevels: [1, 2],
+      title: 'Kali 4 dan 8',
+      summary: 'Gandakan 2 kali untuk ×4, 3 kali untuk ×8.',
+      steps: [
+        'Menggandakan (×2) jauh lebih mudah daripada mengalikan dengan 4 atau 8.',
+        '<b>×4 = gandakan 2 kali.</b> 37 × 4: 37 → 74 → 148.',
+        '<b>×8 = gandakan 3 kali.</b> 37 × 8: 37 → 74 → 148 → 296.',
+        'Tips menggandakan: gandakan puluhan dan satuan terpisah. 74 × 2 = 140 + 8 = 148.'
+      ],
+      example: {
+        problem: '43 × 8',
+        walk: ['Gandakan 1×: 86', 'Gandakan 2×: 172', 'Gandakan 3×: 344', 'Jawaban: 344']
+      }
+    },
+    {
+      id: 'x15', practiceType: 'x15', level: 1, practiceLevels: [1, 2],
+      title: 'Kali 15',
+      summary: 'n × 10, lalu tambah setengahnya.',
+      steps: [
+        '15 = 10 + 5, dan 5 adalah setengah dari 10.',
+        'Jadi <b>n × 15 = (n × 10) + setengah dari (n × 10)</b>.',
+        '24 × 15: 240 + 120 = 360.',
+        'Angka ganjil juga bisa: 37 × 15 = 370 + 185 = 555.'
+      ],
+      example: {
+        problem: '46 × 15',
+        walk: ['46 × 10 = 460', 'Setengahnya: 230', '460 + 230 = 690', 'Jawaban: 690']
+      }
+    },
+    {
+      id: 'from100', practiceType: 'from100', level: 1, practiceLevels: [1, 2],
+      title: 'Pengurangan dari 100 dan 1000',
+      summary: 'Semua digit dari 9, digit terakhir dari 10.',
+      steps: [
+        'Untuk 100, 1000, 10000 dikurangi suatu angka: kurangi <b>setiap digit dari 9</b>, kecuali <b>digit terakhir dari 10</b>.',
+        '1000 − 367: 9−3 = 6, 9−6 = 3, 10−7 = 3 → <b>633</b>.',
+        '100 − 58: 9−5 = 4, 10−8 = 2 → 42.',
+        'Jika angkanya berakhiran 0, abaikan nol itu dulu: 1000 − 360 → 100 − 36 = 64 → 640.'
+      ],
+      example: {
+        problem: '1000 − 478',
+        walk: ['9 − 4 = 5', '9 − 7 = 2', '10 − 8 = 2', 'Jawaban: 522']
+      }
+    },
+    {
+      id: 'sum10', practiceType: 'sum10', level: 1, practiceLevels: [1, 2],
+      title: 'Puluhan sama, satuan berjumlah 10',
+      summary: 'Puluhan × (puluhan+1), lalu tempel satuan × satuan.',
+      steps: [
+        'Berlaku jika puluhannya sama dan satuannya berjumlah 10, misalnya 43 × 47 (3 + 7 = 10).',
+        'Kalikan puluhan dengan (puluhan + 1): 4 × 5 = 20.',
+        'Kalikan kedua satuan: 3 × 7 = 21. Tempel di belakang: <b>2021</b>.',
+        'Hasil satuan selalu ditulis 2 digit: 81 × 89 → 8 × 9 = 72, 1 × 9 = 09 → 7209.',
+        'Ini perluasan trik kuadrat berakhiran 5 (35 × 35 juga satuannya 5 + 5 = 10).'
+      ],
+      example: {
+        problem: '62 × 68',
+        walk: ['6 × 7 = 42', '2 × 8 = 16', 'Tempel: 42 | 16', 'Jawaban: 4216']
+      }
+    },
+    {
+      id: 'diffsq', practiceType: 'diffsq', level: 1, practiceLevels: [1, 2],
+      title: 'Selisih kuadrat',
+      summary: 'Dua angka berjarak sama dari angka bulat: tengah² − jarak².',
+      steps: [
+        'Jika dua angka sama jauhnya dari satu angka bulat, pakai <b>(m − d) × (m + d) = m² − d²</b>.',
+        '48 × 52: tengahnya 50, jaraknya 2 → 2500 − 4 = <b>2496</b>.',
+        '67 × 73: tengah 70, jarak 3 → 4900 − 9 = 4891.',
+        'Cara cari tengah: jumlahkan kedua angka lalu bagi 2.'
+      ],
+      example: {
+        problem: '37 × 43',
+        walk: ['Tengah: 40, jarak: 3', '40² = 1600', '3² = 9', '1600 − 9 = 1591', 'Jawaban: 1591']
+      }
+    },
+    {
+      id: 'sq2d', practiceType: 'sq2d', level: 1, practiceLevels: [1, 2],
+      title: 'Kuadrat 2 digit apa saja',
+      summary: 'Bulatkan ke puluhan, geser yang lain sama jauh, tambah jarak².',
+      steps: [
+        'n² = (n + d) × (n − d) + d². Pilih d supaya salah satu angka menjadi puluhan bulat.',
+        '47²: naik 3 ke 50, turun 3 ke 44 → 50 × 44 = 2200, tambah 3² = 9 → <b>2209</b>.',
+        '62²: turun 2 ke 60, naik 2 ke 64 → 60 × 64 = 3840, tambah 4 → 3844.',
+        'Pilih arah pembulatan yang terdekat agar d kecil.'
+      ],
+      example: {
+        problem: '38²',
+        walk: ['Naik 2 → 40, turun 2 → 36', '40 × 36 = 1440', '2² = 4', '1440 + 4 = 1444', 'Jawaban: 1444']
+      }
+    },
+    {
+      id: 'cross', practiceType: 'cross', level: 1, practiceLevels: [1, 2],
+      title: 'Perkalian silang (2 digit × 2 digit)',
+      summary: 'Satuan, lalu silang, lalu puluhan — dari kanan ke kiri.',
+      steps: [
+        'Untuk AB × CD, hitung tiga bagian dari kanan: <b>satuan</b> (B × D), <b>silang</b> (A × D + B × C), <b>puluhan</b> (A × C).',
+        'Setiap bagian hanya menyisakan satu digit; kelebihannya disimpan ke bagian kiri.',
+        '23 × 41: satuan 3 × 1 = 3; silang 2 × 1 + 3 × 4 = 14 → tulis 4 simpan 1; puluhan 2 × 4 = 8 + 1 = 9 → <b>943</b>.',
+        '47 × 36: 7 × 6 = 42 → 2 simpan 4; 4 × 6 + 7 × 3 = 45 + 4 = 49 → 9 simpan 4; 4 × 3 = 12 + 4 = 16 → 1692.'
+      ],
+      example: {
+        problem: '32 × 24',
+        walk: ['Satuan: 2 × 4 = 8', 'Silang: 3 × 4 + 2 × 2 = 16 → tulis 6, simpan 1', 'Puluhan: 3 × 2 = 6, + 1 = 7', 'Jawaban: 768']
+      }
+    },
+    {
+      id: 'div5', practiceType: 'div5', level: 1, practiceLevels: [1, 2],
+      title: 'Bagi 5 dan 25',
+      summary: '÷5 = ×2 lalu ÷10. ÷25 = ×4 lalu ÷100.',
+      steps: [
+        'Membagi dengan 5 sama dengan mengalikan 2 lalu membagi 10: <b>340 ÷ 5 = 680 ÷ 10 = 68</b>.',
+        'Membagi dengan 25 sama dengan mengalikan 4 lalu membagi 100: <b>900 ÷ 25 = 3600 ÷ 100 = 36</b>.',
+        'Kebalikan dari trik kali 5 dan kali 25 di pelajaran 3.'
+      ],
+      example: {
+        problem: '475 ÷ 25',
+        walk: ['475 × 4 = 1900', '1900 ÷ 100 = 19', 'Jawaban: 19']
+      }
     }
   ];
   // 10 soal latihan pelajaran; level bergiliran agar semua varian trik muncul.
