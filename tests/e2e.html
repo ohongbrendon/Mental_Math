@@ -63,15 +63,23 @@
 
       // kemenangan langsung tersimpan saat serangan terakhir (sebelum layar hasil)
       await nav('#battle/add');
-      var savedEarly = null;
+      var savedEarly = null, seenNum = false, seenCrit = false, seenKO = false, seenSlash = false;
       while (D().querySelector('.problem')) {
+        if (D().querySelector('.problem.slash-in')) seenSlash = true;
         var tq = D().querySelector('.problem').textContent.replace(/ =$/, '');
         String(Math.round(evalText(tq))).split('').forEach(press); press('ok');
         await sleep(150);
-        if (/^0 \//.test(D().getElementById('mhpT').textContent) && savedEarly === null) savedEarly = S().completed.indexOf('add') >= 0;
-        await sleep(900);
+        if (D().querySelector('.arena-box .anime-num')) seenNum = true;
+        var tag = D().querySelector('.arena-box .fx-tag');
+        if (tag && /KRITIS/.test(tag.textContent)) seenCrit = true;
+        await sleep(300);
+        var ko = D().querySelector('.arena-box .ko-banner');
+        if (ko && /MENANG/.test(ko.textContent)) seenKO = true;
+        if (D().getElementById('mhpT') && /^0 \//.test(D().getElementById('mhpT').textContent) && savedEarly === null) savedEarly = S().completed.indexOf('add') >= 0;
+        await sleep(1000);
       }
       check(savedEarly === true, 'win saved immediately on final blow');
+      check(seenNum && seenCrit && seenKO && seenSlash, 'anime fx: num ' + seenNum + ', KRITIS ' + seenCrit + ', MENANG ' + seenKO + ', slash ' + seenSlash);
 
       // ramuan mereset waktu jawab: tetap dapat serangan kilat
       W().localStorage.setItem('mm.v1', JSON.stringify({ items: { potion: 4 } }));

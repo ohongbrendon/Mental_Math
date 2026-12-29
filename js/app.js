@@ -329,7 +329,7 @@
       '<div class="muted small" id="hhpT">❤️ ' + b.hero.hp + ' / ' + b.hero.maxHp + '</div></div>' +
       '<span class="combo" id="combo">' + (b.combo >= 2 ? '🔥×' + b.combo : '') + '</span></div>' +
       '</div>' +
-      '<div class="problem small-p">' + q.problem.text + ' =</div><div class="answer" id="ans">&nbsp;</div>' +
+      '<div class="problem small-p slash-in">' + q.problem.text + ' =</div><div class="answer" id="ans">&nbsp;</div>' +
       '<div class="feedback" id="fb"></div>' + keypad();
     bindQuit(); bindKeypad();
     $('potion').onclick = function () {
@@ -350,25 +350,53 @@
     $('hhpT').textContent = '❤️ ' + b.hero.hp + ' / ' + b.hero.maxHp;
     $('combo').textContent = b.combo >= 2 ? '🔥×' + b.combo : '';
   }
+  // ---------- efek gaya anime ----------
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function addFx(html, cls, ms) {
+    var box = app.querySelector('.arena-box'); if (!box) return null;
+    var el = document.createElement('div'); el.className = cls; el.innerHTML = html;
+    box.appendChild(el); setTimeout(function () { el.remove(); }, ms);
+    return el;
+  }
   function floatText(targetId, text, cls) {
     var t = $(targetId); if (!t) return;
-    var f = document.createElement('span'); f.className = 'float ' + cls; f.textContent = text;
-    t.parentNode.appendChild(f); setTimeout(function () { f.remove(); }, 1000);
-    t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit');
+    var f = document.createElement('span'); f.className = 'anime-num ' + cls; f.textContent = text;
+    if (cls === 'hurt') f.style.left = '34px'; else f.style.left = (45 + Math.random() * 10) + '%';
+    t.parentNode.appendChild(f); setTimeout(function () { f.remove(); }, 1100);
+    restart(t, 'hit');
+  }
+  function burst(o) {
+    var box = app.querySelector('.arena-box'); if (!box) return;
+    if (o.flash) addFx('', 'fx-flash ' + o.flash, 400);
+    if (o.lines) addFx('', 'fx-lines', 600);
+    if (o.tag) addFx(o.tag, 'fx-tag ' + (o.tagCls || ''), 900);
+    restart(box, o.shake === 'l' ? 'shake-l' : 'shake-s');
+  }
+  function koBanner(won) {
+    addFx(won ? 'MENANG!' : 'KALAH…', 'ko-banner ' + (won ? 'win' : 'lose'), 2000);
+    if (won) { var m = $('mon'); if (m) { m.classList.remove('idle'); restart(m, 'ko'); } }
+    burst({ flash: won ? 'white' : 'red', lines: won, shake: 'l' });
   }
   function battleHit(ok, ms, timedOut) {
     var q = active, ev = R.answer(q.b, ok, ms), fb = $('fb');
     updateBars();
     if (ev.over) { q.res = R.finishBattle(state, q.b); save(); } // simpan segera, sebelum layar hasil
     if (ok) {
-      floatText('mon', (ev.crit ? 'KRITIS! ' : '') + '-' + ev.dmg, ev.crit ? 'crit' : 'dmg');
+      floatText('mon', '-' + ev.dmg, ev.crit ? 'crit' : 'dmg');
+      if (ev.over) burst({ flash: 'white', shake: 'l' }); // serangan penentu: banner MENANG menyusul
+      else if (ev.crit) burst({ flash: 'white', lines: true, shake: 'l', tag: 'KRITIS!!', tagCls: 'crit' });
+      else if (ev.fast) burst({ lines: true, shake: 's', tag: 'KILAT!', tagCls: 'fast' });
+      else burst({ shake: 's' });
       fb.className = 'feedback ok';
       fb.textContent = '✓ Serangan' + (ev.fast ? ' kilat' : '') + '! ' + (ev.crit ? 'Combo ' + q.b.combo + '!' : '');
-      return ev.over ? 900 : 650;
+      if (ev.over) { later(function () { koBanner(true); }, 350); return 1700; }
+      return 700;
     }
     floatText('hero', '-' + ev.taken, 'hurt');
+    burst({ flash: 'red', shake: 's' });
     fb.className = 'feedback bad';
     fb.textContent = (timedOut ? '⏱ ' : '✗ ') + 'Kamu terkena serangan! Jawaban: ' + q.problem.answer;
+    if (ev.over) { later(function () { koBanner(false); }, 500); return 2200; }
     return 1600;
   }
   function nextBattleQuestion() {
