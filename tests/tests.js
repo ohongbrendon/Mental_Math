@@ -217,6 +217,143 @@
     });
   }
 
+  // ---------- RPG ----------
+  {
+    var R = MM.rpg || {};
+    function fresh() { return MM.store.load({ getItem: function () { return null; }, setItem: function () {} }); }
+    function nodeStatus(st, id) { var n = R.nodes(st).filter(function (x) { return x.id === id; })[0]; return n && n.status; }
+
+    test('rpg: old state gets RPG defaults', function () {
+      var s = MM.store.load({ getItem: function () { return '{"completed":["add"],"streak":2}'; } });
+      assertEq([s.xp, s.gold, s.bosses, s.items, s.owned], [0, 0, [], { potion: 0 }, []]);
+      assertEq(s.equip, { weapon: null, armor: null, avatar: null });
+      assertEq(s.completed, ['add']);
+      var t = MM.store.load({ getItem: function () { return '{"xp":"x","gold":-5,"items":5}'; } });
+      assertEq([t.xp, t.gold, t.items], [0, 0, { potion: 0 }]);
+    });
+    test('rpg: levelInfo / xpToNext', function () {
+      assertEq(R.xpToNext(1), 50); assertEq(R.xpToNext(2), 75);
+      assertEq(R.levelInfo(0), { level: 1, into: 0, need: 50 });
+      assertEq(R.levelInfo(49), { level: 1, into: 49, need: 50 });
+      assertEq(R.levelInfo(50), { level: 2, into: 0, need: 75 });
+      assertEq(R.levelInfo(130), { level: 3, into: 5, need: 100 });
+      assertEq(R.levelInfo(1e9).level, 50);
+    });
+    test('rpg: addXp multi-level', function () {
+      var s = fresh(); var r = R.addXp(s, 130);
+      assertEq(r, { before: 1, after: 3 }); assertEq(s.xp, 130);
+    });
+    test('rpg: heroStats base and equipment', function () {
+      var s = fresh();
+      assertEq(R.heroStats(s), { maxHp: 100, atk: 20 });
+      s.xp = 50; assertEq(R.heroStats(s), { maxHp: 110, atk: 22 });
+      s.owned = ['sword1', 'armor1']; s.equip.weapon = 'sword1'; s.equip.armor = 'armor1';
+      assertEq(R.heroStats(s), { maxHp: 140, atk: 27 });
+    });
+    test('rpg: 6 areas x 3 lessons cover all lessons in order', function () {
+      assertEq(R.AREAS.length, 6);
+      var ids = []; R.AREAS.forEach(function (a) { assertEq(a.lessons.length, 3); ids = ids.concat(a.lessons); assert(a.boss.name && a.boss.emoji, 'boss'); });
+      assertEq(ids, MM.lessons.map(function (l) { return l.id; }));
+      MM.lessons.forEach(function (l) { assert(R.MONSTERS[l.id] && R.MONSTERS[l.id].emoji, 'monster ' + l.id); });
+    });
+    test('rpg: node unlocking', function () {
+      var s = fresh();
+      assertEq(R.nodes(s).length, 24);
+      assertEq(nodeStatus(s, 'add'), 'open'); assertEq(nodeStatus(s, 'sub'), 'locked'); assertEq(nodeStatus(s, 'boss-1'), 'locked');
+      s.completed = ['add', 'sub', 'x5'];
+      assertEq(nodeStatus(s, 'add'), 'cleared'); assertEq(nodeStatus(s, 'boss-1'), 'open'); assertEq(nodeStatus(s, 'x9'), 'locked');
+      s.bosses = ['boss-1'];
+      assertEq(nodeStatus(s, 'boss-1'), 'cleared'); assertEq(nodeStatus(s, 'x9'), 'open');
+    });
+    test('rpg: monster stats', function () {
+      assertEq(R.monsterFor('add').maxHp, 140); assertEq(R.monsterFor('add').atk, 15);
+      assertEq(R.monsterFor('x5').maxHp, 180); assertEq(R.monsterFor('x5').atk, 19);
+      assertEq(R.monsterFor('boss-1').maxHp, 396); assertEq(R.monsterFor('boss-1').atk, 25);
+      assertEq(R.monsterFor('div5').maxHp, 480);
+    });
+    test('rpg: battle damage, combo crit, fast bonus, taking hits', function () {
+      var s = fresh(); var b = R.startBattle(s, 'add');
+      assertEq([b.hero.hp, b.hero.maxHp, b.monster.hp], [100, 100, 140]);
+      var e = R.answer(b, true, 6000); assertEq([e.dmg, e.crit, e.fast], [20, false, false]);
+      e = R.answer(b, true, 2000); assertEq([e.dmg, e.fast], [24, true]);
+      e = R.answer(b, true, 6000); assertEq([e.dmg, e.crit], [30, true]);
+      e = R.answer(b, false, 6000); assertEq([e.dmg, e.taken], [0, 15]); assertEq(b.combo, 0); assertEq(b.hero.hp, 85);
+      assertEq(b.monster.hp, 140 - 74);
+    });
+    test('rpg: battle ends once; later answers ignored', function () {
+      var s = fresh(); var b = R.startBattle(s, 'add'); var e;
+      for (var i = 0; i < 20 && !b.over; i++) e = R.answer(b, true, 6000);
+      assert(b.over && b.won && e.over && e.won, 'won');
+      assertEq(b.monster.hp, 0);
+      var again = R.answer(b, true, 6000); assertEq(again, null);
+      var s2 = fresh(); var b2 = R.startBattle(s2, 'add');
+      for (i = 0; i < 20 && !b2.over; i++) R.answer(b2, false, 6000);
+      assert(b2.over && !b2.won && b2.hero.hp === 0, 'lost');
+    });
+    test('rpg: nextProblem fits node', function () {
+      var s = fresh(); var b = R.startBattle(s, 'x5');
+      for (var i = 0; i < 10; i++) assertEq(R.nextProblem(b).type, 'x5');
+      var bb = R.startBattle(s, 'boss-2'), types = {};
+      for (i = 0; i < 60; i++) types[R.nextProblem(bb).type] = 1;
+      assertEq(Object.keys(types).sort(), ['sq5', 'x11', 'x9']);
+    });
+    test('rpg: finishBattle rewards', function () {
+      var s = fresh(); var b = R.startBattle(s, 'add');
+      while (!b.over) R.answer(b, true, 6000);
+      var r = R.finishBattle(s, b);
+      assertEq(r.cleared, true); assertEq(s.completed, ['add']);
+      assertEq(r.gold, 20); assertEq(s.gold, 20);
+      assertEq(r.xp, b.correct * 10 + 50); assertEq(s.xp, r.xp);
+      // menang lagi: tidak duplikat completed
+      var b2 = R.startBattle(s, 'add'); while (!b2.over) R.answer(b2, true, 6000);
+      R.finishBattle(s, b2); assertEq(s.completed, ['add']);
+      // kalah: xp dari jawaban benar saja, tanpa gold
+      var s3 = fresh(); var b3 = R.startBattle(s3, 'add');
+      R.answer(b3, true, 6000); while (!b3.over) R.answer(b3, false, 6000);
+      var r3 = R.finishBattle(s3, b3);
+      assertEq([r3.cleared, r3.gold, r3.xp, s3.gold, s3.completed], [false, 0, 10, 0, []]);
+      // bos: x3 hadiah, masuk bosses
+      var s4 = fresh(); s4.completed = ['add', 'sub', 'x5']; var b4 = R.startBattle(s4, 'boss-1');
+      while (!b4.over) R.answer(b4, true, 6000);
+      var r4 = R.finishBattle(s4, b4);
+      assertEq(s4.bosses, ['boss-1']); assertEq(r4.gold, 3 * (20 + 5 * 2));
+    });
+    test('rpg: potion use rules', function () {
+      var s = fresh(); var b = R.startBattle(s, 'add');
+      assertEq(R.usePotion(s, b), false); // tidak punya
+      s.items.potion = 2;
+      assertEq(R.usePotion(s, b), false); // HP penuh
+      R.answer(b, false, 6000); R.answer(b, false, 6000); R.answer(b, false, 6000); // 55
+      assertEq(R.usePotion(s, b), true); assertEq(b.hero.hp, 100); assertEq(s.items.potion, 1);
+      R.answer(b, false, 6000); assertEq(b.hero.hp, 85);
+      assertEq(R.usePotion(s, b), true); assertEq(b.hero.hp, 100);
+    });
+    test('rpg: shop buy & equip', function () {
+      var s = fresh();
+      assertEq(R.buy(s, 'sword1'), 'gold');
+      s.gold = 250;
+      assertEq(R.buy(s, 'sword1'), true); assertEq(s.gold, 150); assertEq(s.equip.weapon, 'sword1');
+      assertEq(R.buy(s, 'sword1'), 'owned'); assertEq(s.gold, 150);
+      assertEq(R.buy(s, 'potion'), true); assertEq(R.buy(s, 'potion'), true); assertEq(s.items.potion, 2); assertEq(s.gold, 90);
+      assertEq(R.equip(s, 'sword2'), false); // belum punya
+      assertEq(R.heroStats(s).atk, 25, 'bought weapon auto-equipped');
+      R.equip(s, 'sword1'); assertEq(s.equip.weapon, null, 'toggle off'); assertEq(R.heroStats(s).atk, 20);
+      R.equip(s, 'sword1'); assertEq(s.equip.weapon, 'sword1', 'toggle on');
+      assertEq(R.buy(s, 'nope'), false);
+      R.SHOP.forEach(function (it) { assert(it.id && it.name && it.emoji && it.price > 0 && it.kind, 'item ' + it.id); });
+    });
+    test('rpg: daily reward multiplier', function () {
+      var s = fresh();
+      s.streak = 0; s.lastDay = null;
+      assertEq(R.dailyReward(s, 18, 20, new Date(2026, 11, 29)), { xp: 280, gold: 30, mult: 1 });
+      s.streak = 3; s.lastDay = '2026-12-29';
+      assertEq(R.dailyReward(s, 20, 20, new Date(2026, 11, 29)), { xp: 390, gold: 39, mult: 1.3 });
+      s.streak = 25;
+      assertEq(R.dailyReward(s, 0, 20, new Date(2026, 11, 29)).mult, 2);
+      assertEq(R.arenaXp(7), 35);
+    });
+  }
+
   var fails = results.filter(function (r) { return !r.ok; });
   var out = results.map(function (r) { return (r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.ok ? '' : ' :: ' + r.msg); }).join('\n');
   out += '\n' + (fails.length ? 'FAIL ' + fails.length + ' of ' + results.length : 'PASS ' + results.length + '/' + results.length);

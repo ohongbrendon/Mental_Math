@@ -1,6 +1,6 @@
-# Mental Math (PWA)
+# Mental Math Quest (PWA)
 
-Aplikasi latihan berhitung cepat di kepala: 10 pelajaran trik, latihan harian 20 soal yang menyesuaikan level, latihan bebas, dan statistik. Jalan offline setelah dipasang. Data tersimpan di HP (localStorage).
+Latihan berhitung cepat di kepala dalam bentuk game RPG: pahlawan ber-level (1–50), peta 6 wilayah berisi 18 tahap + 6 bos, pertarungan monster (jawaban benar = serang, combo = kritis), misi harian dengan bonus streak, toko (ramuan, senjata, zirah, kostum), Arena latihan bebas, dan profil statistik. Jalan offline setelah dipasang. Data tersimpan di HP (localStorage).
 
 ## Coba di komputer
 
@@ -30,7 +30,8 @@ Service worker (offline + instal sebagai aplikasi) hanya jalan di **HTTPS**. Car
 | `js/generators.js` | pembuat soal (11 jenis × 3 level) |
 | `js/lessons.js` | isi 10 pelajaran |
 | `js/daily.js` | susunan sesi harian & level adaptif |
-| `js/storage.js` | progres, streak, statistik |
+| `js/storage.js` | progres, streak, statistik, XP, koin, barang |
+| `js/rpg.js` | logika RPG: wilayah, monster, pertarungan, hadiah, toko |
 | `js/app.js` | tampilan & navigasi |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA |
 

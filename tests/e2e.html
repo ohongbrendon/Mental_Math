@@ -39,65 +39,93 @@
   }
   function check(cond, msg) { log.push((cond ? 'ok   ' : 'FAIL ') + msg); out(log.join('\n') + '\nRUNNING'); }
 
+  async function play(wrongFn) {
+    var n = 0;
+    while (D().querySelector('.problem')) {
+      var t = D().querySelector('.problem').textContent.replace(/ =$/, '');
+      var a = Math.round(evalText(t)), wrong = wrongFn && wrongFn(n);
+      String(wrong ? a + 1 : a).split('').forEach(press);
+      press('ok'); n++;
+      await sleep(wrong ? 1750 : 1000);
+    }
+    return n;
+  }
+  function S() { return JSON.parse(W().localStorage.getItem('mm.v1')); }
+  async function nav(h) { W().location.hash = h; await sleep(250); }
+
   (async function () {
     try {
       await load('#home');
       W().localStorage.clear();
       await load('#home');
-      check(/0/.test(D().querySelector('.streak').textContent), 'home shows streak 0');
+      check(/Lv 1/.test(D().body.textContent), 'home shows hero Lv 1');
 
-      // kosong tidak dihitung
-      W().location.hash = '#session/lesson-add'; await sleep(200);
+      await nav('#battle/add');
       press('ok'); await sleep(100);
-      check(D().querySelector('.keypad') && /1\/10/.test(D().body.textContent), 'empty OK ignored');
+      check(D().querySelector('.keypad') && D().querySelector('.monster-em'), 'empty OK ignored in battle');
+      var n = await play(null);
+      var st = S();
+      check(/Menang/.test(D().body.textContent), 'battle won screen (' + n + ' answers)');
+      check(st.completed.indexOf('add') >= 0 && st.gold === 20 && st.xp > 50, 'stage cleared, gold 20, xp ' + st.xp);
+      check(/Naik ke Level 3/.test(D().body.textContent) && st.xp === 125, 'level up shown (125 xp = Lv 3)');
+      check(W().location.hash === '#home', 'URL replaced to #home after battle');
 
-      var n = await answerAll([]);
-      check(n === 10, 'lesson session has 10 problems (' + n + ')');
-      var st = JSON.parse(W().localStorage.getItem('mm.v1'));
-      check(st.completed.indexOf('add') >= 0, 'lesson add completed');
-      check(/Pelajaran selesai/.test(D().body.textContent), 'lesson completion message');
+      await nav('#map');
+      var nodes = D().querySelectorAll('.node');
+      check(nodes[1].classList.contains('open') && nodes[2].classList.contains('locked'), 'map: stage 2 open, stage 3 locked');
 
-      W().location.hash = '#lessons'; await sleep(200);
-      check(!D().querySelectorAll('.lesson-item')[1].classList.contains('locked'), 'lesson 2 unlocked');
-      check(D().querySelectorAll('.lesson-item')[2].classList.contains('locked'), 'lesson 3 still locked');
+      await nav('#battle/sub');
+      await play(function () { return true; });
+      st = S();
+      check(/Kalah/.test(D().body.textContent) && st.completed.length === 1 && st.gold === 20, 'lost battle: no clear, no gold');
 
-      W().location.hash = '#session/daily'; await sleep(200);
-      n = await answerAll([0, 1]);
-      check(n === 20, 'daily has 20 problems (' + n + ')');
-      st = JSON.parse(W().localStorage.getItem('mm.v1'));
-      check(st.streak === 1, 'streak 1 after daily');
+      await nav('#daily');
+      var xpBefore = S().xp;
+      n = await play(function (i) { return i < 2; });
+      st = S();
       var key = W().MM.store.dateKey(new Date());
-      check(st.days[key] && st.days[key].count === 20 && st.days[key].correct === 18, 'day recorded 18/20');
-      check(/18\/20/.test(D().body.textContent), 'summary shows 18/20');
-      check(D().querySelectorAll('.wrong-list li').length === 2, 'summary lists 2 wrong');
-      check(st.stats.add && st.stats.add.n >= 10, 'stats recorded');
+      check(n === 20 && st.streak === 1 && st.days[key] && st.days[key].correct === 18, 'daily 18/20, streak 1');
+      check(st.xp - xpBefore === Math.round((18 * 10 + 100) * 1.1), 'daily xp reward x1.1 (streak 1): ' + (st.xp - xpBefore));
+      check(st.gold === 20 + 33, 'daily gold reward ' + st.gold);
+      check(/18\/20/.test(D().body.textContent) && D().querySelectorAll('.wrong-list li').length === 2, 'daily summary');
+      // main lagi di hari yang sama: tanpa hadiah misi (hanya XP arena), tanpa koin
+      var g1 = S().gold, x1 = S().xp;
+      D().getElementById('again').click(); await sleep(250);
+      await play(function (i) { return i >= 4; });
+      st = S();
+      check(st.gold === g1 && st.xp === x1 + 4 * 5, 'daily replay same day: no gold, arena xp only (gold ' + (st.gold - g1) + ', xp ' + (st.xp - x1) + ')');
 
-      check(W().location.hash === '#home', 'after finish URL is #home (back will not restart session) — got ' + W().location.hash);
-      D().querySelector('.btn[data-go="#home"]').click(); await sleep(200);
-      check(/1/.test(D().querySelector('.streak').textContent), 'home streak 1');
-      check(/selesai/.test(D().querySelector('.btn.primary').textContent), 'daily marked done');
-      check(D().querySelector('.cal .on'), 'calendar marks today');
+      await nav('#shop');
+      var g0 = S().gold;
+      D().querySelector('[data-buy="potion"]').click(); await sleep(200);
+      st = S();
+      check(st.items.potion === 1 && st.gold === g0 - 30, 'bought potion');
+      check(D().querySelector('[data-buy="sword3"]').disabled, 'expensive item disabled');
 
-      W().location.hash = '#stats'; await sleep(200);
-      check(D().querySelectorAll('table tr').length > 1, 'stats table filled');
+      await nav('#battle/add');
+      var t = D().querySelector('.problem').textContent.replace(/ =$/, '');
+      String(Math.round(evalText(t)) + 1).split('').forEach(press); press('ok'); await sleep(1750);
+      var hpTxt = D().getElementById('hhpT').textContent;
+      D().getElementById('potion').click(); await sleep(200);
+      check(S().items.potion === 0 && D().getElementById('hhpT').textContent !== hpTxt, 'potion heals in battle');
 
-      // timer timeout
-      W().location.hash = '#session/free-x11-1-10-5'; await sleep(5600);
-      check(/Waktu habis/.test(D().getElementById('fb') ? D().getElementById('fb').textContent : ''), 'timer timeout marks wrong');
-
-      // tombol kembali (hashchange) di tengah sesi: konfirmasi ditolak -> tetap di sesi
-      W().confirm = function () { return true; }; // keluar dari sesi timer
-      W().location.hash = '#session/lesson-sub'; await sleep(200);
-      String(Math.round(evalText(D().querySelector('.problem').textContent.replace(/ =$/, '')))).split('').forEach(press);
-      press('ok'); await sleep(700);
       var asked = 0; W().confirm = function () { asked++; return false; };
       W().history.back(); await sleep(300);
-      check(asked === 1 && D().querySelector('.keypad') && /2\/10/.test(D().body.textContent), 'back mid-session asks and stays (asked=' + asked + ')');
+      check(asked === 1 && D().querySelector('.keypad'), 'back mid-battle asks and stays');
       W().confirm = function () { return true; };
-      W().location.hash = '#lessons'; await sleep(300);
-      check(D().querySelector('.lesson-item') && !D().querySelector('.keypad'), 'confirm yes leaves session');
+      await nav('#map');
+      check(D().querySelector('.area') && !D().querySelector('.keypad'), 'confirm yes leaves battle');
 
-      // sesi harian dimulai 23:58, selesai 00:02 -> dicatat di hari mulai
+      await nav('#lessons');
+      check(W().location.hash === '#map' && D().querySelector('.area'), 'legacy #lessons -> #map');
+      await nav('#profile');
+      check(D().querySelectorAll('table tr').length > 1 && D().querySelector('.cal .on'), 'profile stats + calendar');
+
+      await nav('#session/free-x11-1-10-5'); await sleep(5600);
+      check(/Waktu habis/.test(D().getElementById('fb') ? D().getElementById('fb').textContent : ''), 'arena timer timeout');
+      W().confirm = function () { return true; };
+
+      // misi harian dimulai 23:58, selesai 00:02 -> dicatat di hari mulai
       await load('#home');
       W().localStorage.clear();
       await load('#home');
@@ -109,11 +137,11 @@
       FakeDate.now = function () { return RealDate.now() + fake.t; };
       FakeDate.UTC = RealDate.UTC; FakeDate.prototype = RealDate.prototype;
       W().Date = FakeDate;
-      W().location.hash = '#session/daily'; await sleep(200);
+      await nav('#daily');
       fake.t = new RealDate(2026, 5, 11, 0, 2).getTime() - RealDate.now();
-      await answerAll([]);
-      st = JSON.parse(W().localStorage.getItem('mm.v1'));
-      check(st.days['2026-06-10'] && !st.days['2026-06-11'], 'session crossing midnight counted on start day ' + JSON.stringify(Object.keys(st.days)));
+      await play(null);
+      st = S();
+      check(st.days['2026-06-10'] && !st.days['2026-06-11'], 'daily crossing midnight counted on start day ' + JSON.stringify(Object.keys(st.days)));
       W().Date = RealDate;
 
       check(errors.length === 0, 'no JS errors ' + JSON.stringify(errors));

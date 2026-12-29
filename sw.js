@@ -1,8 +1,8 @@
 // Service worker: network-first (versi terbaru jika online), cache sebagai cadangan offline.
-var CACHE = 'mm-v2';
+var CACHE = 'mm-v3';
 var ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/generators.js', 'js/lessons.js', 'js/daily.js', 'js/storage.js', 'js/app.js',
+  'js/generators.js', 'js/lessons.js', 'js/daily.js', 'js/storage.js', 'js/rpg.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 

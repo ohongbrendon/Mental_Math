@@ -4,11 +4,14 @@
   var KEY = 'mm.v1';
 
   function defaults() {
-    return { completed: [], levels: {}, streak: 0, lastDay: null, days: {}, stats: {} };
+    return { completed: [], levels: {}, streak: 0, lastDay: null, days: {}, stats: {},
+      xp: 0, gold: 0, bosses: [], items: { potion: 0 }, owned: [],
+      equip: { weapon: null, armor: null, avatar: null }, heroName: 'Pahlawan' };
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dateKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12); }
+  function isNum(x) { return typeof x === 'number' && isFinite(x) && x >= 0; }
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
 
   MM.store = {
@@ -17,9 +20,8 @@
     addDays: addDays,
 
     load: function (storage) {
-      storage = storage || window.localStorage;
       var s = defaults(), raw = null;
-      try { raw = JSON.parse(storage.getItem(KEY)); } catch (e) { raw = null; }
+      try { storage = storage || window.localStorage; raw = JSON.parse(storage.getItem(KEY)); } catch (e) { raw = null; }
       if (isObj(raw)) {
         if (Array.isArray(raw.completed)) s.completed = raw.completed;
         if (isObj(raw.levels)) s.levels = raw.levels;
@@ -27,13 +29,21 @@
         if (typeof raw.lastDay === 'string') s.lastDay = raw.lastDay;
         if (isObj(raw.days)) s.days = raw.days;
         if (isObj(raw.stats)) s.stats = raw.stats;
+        if (isNum(raw.xp)) s.xp = raw.xp;
+        if (isNum(raw.gold)) s.gold = raw.gold;
+        if (Array.isArray(raw.bosses)) s.bosses = raw.bosses;
+        if (Array.isArray(raw.owned)) s.owned = raw.owned;
+        if (isObj(raw.items) && isNum(raw.items.potion)) s.items.potion = raw.items.potion;
+        if (isObj(raw.equip)) ['weapon', 'armor', 'avatar'].forEach(function (k) {
+          if (typeof raw.equip[k] === 'string' && s.owned.indexOf(raw.equip[k]) >= 0) s.equip[k] = raw.equip[k];
+        });
+        if (typeof raw.heroName === 'string' && raw.heroName.trim()) s.heroName = raw.heroName.slice(0, 20);
       }
       return s;
     },
 
     save: function (state, storage) {
-      storage = storage || window.localStorage;
-      try { storage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* penyimpanan penuh/diblokir */ }
+      try { (storage || window.localStorage).setItem(KEY, JSON.stringify(state)); } catch (e) { /* penyimpanan penuh/diblokir */ }
     },
 
     record: function (state, type, correct, ms) {
