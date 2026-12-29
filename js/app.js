@@ -1,10 +1,12 @@
 // UI & router — mode RPG.
 (function () {
   var MM = window.MM, R = MM.rpg;
+  var APP_VERSION = '4'; // samakan dengan CACHE di sw.js
   var app = document.getElementById('app');
   var state = MM.store.load();
   var active = null;   // kuis yang sedang berjalan: {kind:'session'|'battle', ...}
   var timers = [];
+  var pendingReload = false; // versi baru siap, dimuat ulang setelah kuis selesai
 
   // ---------- util ----------
   function save() { MM.store.save(state); }
@@ -56,7 +58,8 @@
       '<button class="btn" data-go="#arena">🏟️ Arena</button>' +
       '<button class="btn" data-go="#shop">🛒 Toko</button>' +
       '<button class="btn" data-go="#profile">👤 Profil</button>' +
-      '</div>';
+      '</div>' +
+      '<p class="muted small center" id="ver">Versi ' + APP_VERSION + '</p>';
   }
 
   // ---------- Peta ----------
@@ -445,6 +448,7 @@
   // ---------- Router ----------
   function render() {
     clearTimers(); active = null;
+    if (pendingReload) { pendingReload = false; location.reload(); return; }
     var h = location.hash.replace(/^#/, '') || 'home', parts = h.split('/');
     // rute lama
     var legacy = { lessons: 'map', lesson: 'stage', free: 'arena', stats: 'profile' };
@@ -482,6 +486,15 @@
   render();
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    // Versi baru aktif -> muat ulang sekali supaya langsung memakai file terbaru (kecuali sedang bertarung).
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || reloaded) return;
+      if (active) { pendingReload = true; return; }
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+    }).catch(function () {});
   }
 })();

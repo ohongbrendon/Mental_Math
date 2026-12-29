@@ -1,5 +1,5 @@
 // Service worker: network-first (versi terbaru jika online), cache sebagai cadangan offline.
-var CACHE = 'mm-v3';
+var CACHE = 'mm-v4'; // samakan dengan APP_VERSION di js/app.js
 var ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/generators.js', 'js/lessons.js', 'js/daily.js', 'js/storage.js', 'js/rpg.js', 'js/app.js',
@@ -21,7 +21,10 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(function (res) {
+  // Halaman (navigasi) diambil apa adanya: Chrome menolak Request navigasi yang diberi opsi tambahan,
+  // sehingga dulu selalu jatuh ke salinan lama di cache. File lain: paksa cek ulang ke server.
+  var net = e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request.url, { cache: 'no-cache' });
+  e.respondWith(net.then(function (res) {
     if (res.ok) {
       var copy = res.clone();
       caches.open(CACHE).then(function (c) { c.put(e.request, copy); });

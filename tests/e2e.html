@@ -59,6 +59,9 @@
       W().localStorage.clear();
       await load('#home');
       check(/Lv 1/.test(D().body.textContent), 'home shows hero Lv 1');
+      var swSrc = await (await fetch('../sw.js')).text();
+      var ver = (D().getElementById('ver') || {}).textContent || '';
+      check(/Versi \d+/.test(ver) && swSrc.indexOf("'mm-v" + ver.replace('Versi ', '') + "'") >= 0, 'version label matches sw cache (' + ver + ')');
       check(/Hadiah hingga 330 XP/.test(D().body.textContent), 'home preview uses streak after today (330 XP)');
 
       // kemenangan langsung tersimpan saat serangan terakhir (sebelum layar hasil)
