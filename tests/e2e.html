@@ -59,6 +59,33 @@
       W().localStorage.clear();
       await load('#home');
       check(/Lv 1/.test(D().body.textContent), 'home shows hero Lv 1');
+      check(/Hadiah hingga 330 XP/.test(D().body.textContent), 'home preview uses streak after today (330 XP)');
+
+      // kemenangan langsung tersimpan saat serangan terakhir (sebelum layar hasil)
+      await nav('#battle/add');
+      var savedEarly = null;
+      while (D().querySelector('.problem')) {
+        var tq = D().querySelector('.problem').textContent.replace(/ =$/, '');
+        String(Math.round(evalText(tq))).split('').forEach(press); press('ok');
+        await sleep(150);
+        if (/^0 \//.test(D().getElementById('mhpT').textContent) && savedEarly === null) savedEarly = S().completed.indexOf('add') >= 0;
+        await sleep(900);
+      }
+      check(savedEarly === true, 'win saved immediately on final blow');
+
+      // ramuan mereset waktu jawab: tetap dapat serangan kilat
+      W().localStorage.setItem('mm.v1', JSON.stringify({ items: { potion: 4 } }));
+      await load('#battle/add');
+      var t0q = D().querySelector('.problem').textContent.replace(/ =$/, '');
+      String(Math.round(evalText(t0q)) + 1).split('').forEach(press); press('ok'); await sleep(1750);
+      await sleep(5000);
+      D().getElementById('potion').click(); await sleep(50);
+      var t1q = D().querySelector('.problem').textContent.replace(/ =$/, '');
+      String(Math.round(evalText(t1q))).split('').forEach(press); press('ok'); await sleep(100);
+      check(/kilat/.test(D().getElementById('fb').textContent), 'potion resets answer timer (fast bonus kept)');
+      W().confirm = function () { return true; };
+      W().localStorage.clear();
+      await load('#home');
 
       await nav('#battle/add');
       press('ok'); await sleep(100);

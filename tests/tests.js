@@ -265,6 +265,31 @@
       s.bosses = ['boss-1'];
       assertEq(nodeStatus(s, 'boss-1'), 'cleared'); assertEq(nodeStatus(s, 'x9'), 'open');
     });
+    test('rpg: old save with all lessons done opens bosses one at a time', function () {
+      var s = fresh(); s.completed = MM.lessons.map(function (l) { return l.id; });
+      assertEq(nodeStatus(s, 'boss-1'), 'open'); assertEq(nodeStatus(s, 'boss-2'), 'locked'); assertEq(nodeStatus(s, 'boss-6'), 'locked');
+      assertEq(nodeStatus(s, 'x9'), 'cleared');
+      s.bosses = ['boss-1']; assertEq(nodeStatus(s, 'boss-2'), 'open'); assertEq(nodeStatus(s, 'boss-3'), 'locked');
+    });
+    test('rpg: potion max 3 per battle', function () {
+      var s = fresh(); s.items.potion = 5; var b = R.startBattle(s, 'add');
+      for (var i = 0; i < 4; i++) {
+        R.answer(b, false, 6000); R.answer(b, false, 6000);
+        var ok = R.usePotion(s, b);
+        assertEq(ok, i < 3, 'potion #' + (i + 1));
+      }
+      assertEq(s.items.potion, 2); assertEq(R.POTION_LIMIT, 3);
+    });
+    test('rpg: dailyPreview uses streak after today', function () {
+      var s = fresh();
+      assertEq(R.dailyPreview(s, new Date(2026, 11, 29)).mult, 1.1);
+      s.streak = 3; s.lastDay = '2026-12-28';
+      assertEq(R.dailyPreview(s, new Date(2026, 11, 29)), { xp: 420, gold: 42, mult: 1.4 });
+      s.lastDay = '2026-12-29';
+      assertEq(R.dailyPreview(s, new Date(2026, 11, 29)).mult, 1.3);
+      s.lastDay = '2026-12-20';
+      assertEq(R.dailyPreview(s, new Date(2026, 11, 29)).mult, 1.1);
+    });
     test('rpg: monster stats', function () {
       assertEq(R.monsterFor('add').maxHp, 140); assertEq(R.monsterFor('add').atk, 15);
       assertEq(R.monsterFor('x5').maxHp, 180); assertEq(R.monsterFor('x5').atk, 19);

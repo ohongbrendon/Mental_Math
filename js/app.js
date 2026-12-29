@@ -44,7 +44,7 @@
   function viewHome() {
     var done = MM.store.doneToday(state, now());
     var nx = nextOpenNode();
-    var rw = R.dailyReward(state, 20, 20, now());
+    var rw = R.dailyPreview(state, now());
     return '<h1 class="title">⚔️ Mental Math Quest</h1>' + heroCard(false) +
       '<button class="btn primary big-btn" data-go="#daily">' +
       (done ? '✓ Misi harian selesai<br><small>Latihan tambahan (5 XP per benar)</small>' : '📜 Misi Harian<br><small>Hadiah hingga ' + rw.xp + ' XP · 🪙 ' + rw.gold + '</small>') + '</button>' +
@@ -334,7 +334,11 @@
     bindQuit(); bindKeypad();
     $('potion').onclick = function () {
       if (q.locked) return;
-      if (R.usePotion(state, b)) { save(); toast('🧪 HP dipulihkan!'); updateBars(); $('potion').textContent = '🧪 ' + state.items.potion; }
+      if (R.usePotion(state, b)) {
+        q.t0 = Date.now(); // waktu minum ramuan tidak dihitung
+        save(); toast('🧪 HP dipulihkan!'); updateBars(); $('potion').textContent = '🧪 ' + state.items.potion;
+      }
+      else if ((b.potions || 0) >= R.POTION_LIMIT) toast('Maksimal ' + R.POTION_LIMIT + ' ramuan per pertarungan');
       else toast(state.items.potion > 0 ? 'HP masih penuh' : 'Tidak punya ramuan — beli di toko');
     };
   }
@@ -355,6 +359,7 @@
   function battleHit(ok, ms, timedOut) {
     var q = active, ev = R.answer(q.b, ok, ms), fb = $('fb');
     updateBars();
+    if (ev.over) { q.res = R.finishBattle(state, q.b); save(); } // simpan segera, sebelum layar hasil
     if (ok) {
       floatText('mon', (ev.crit ? 'KRITIS! ' : '') + '-' + ev.dmg, ev.crit ? 'crit' : 'dmg');
       fb.className = 'feedback ok';
@@ -371,8 +376,7 @@
     battleScreen(); q.t0 = Date.now();
   }
   function finishBattleView() {
-    var q = active, b = q.b, res = R.finishBattle(state, b);
-    save();
+    var q = active, b = q.b, res = q.res;
     history.replaceState(null, '', '#home');
     var nx = nextOpenNode(), wrong = q.results.filter(function (x) { return !x.correct; });
     var html = b.won
@@ -441,7 +445,7 @@
   });
   window.addEventListener('hashchange', function () {
     // Tombol kembali Android di tengah kuis: minta konfirmasi dulu.
-    if (active && active.results.length && !confirm('Keluar sekarang? Progres pertarungan/sesi ini hilang.')) {
+    if (active && active.results.length && !(active.b && active.b.over) && !confirm('Keluar sekarang? Progres pertarungan/sesi ini hilang.')) {
       history.pushState(null, '', active.kind === 'battle' ? '#battle/' + active.b.nodeId : '#session/' + active.mode);
       return;
     }

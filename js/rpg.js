@@ -79,7 +79,7 @@
   }
 
   function nodes(state) {
-    var out = [], prevCleared = true;
+    var out = [], prevCleared = true, prevBoss = true;
     AREAS.forEach(function (a) {
       a.lessons.forEach(function (lid) {
         var cleared = state.completed.indexOf(lid) >= 0;
@@ -90,8 +90,10 @@
       });
       var bid = 'boss-' + a.id, bc = state.bosses.indexOf(bid) >= 0;
       out.push({ id: bid, kind: 'boss', areaId: a.id, name: a.boss.name, emoji: a.boss.emoji, title: 'Bos ' + a.name,
-        status: bc ? 'cleared' : prevCleared ? 'open' : 'locked' });
+        status: bc ? 'cleared' : prevCleared && prevBoss ? 'open' : 'locked' });
+      // Tahap yang sudah selesai (progres lama) tetap terhitung, tapi bos harus berurutan.
       prevCleared = bc;
+      prevBoss = bc;
     });
     return out;
   }
@@ -154,9 +156,10 @@
     return ev;
   }
 
+  var POTION_LIMIT = 3;
   function usePotion(state, b) {
-    if (b.over || !state.items || !(state.items.potion > 0) || b.hero.hp >= b.hero.maxHp) return false;
-    state.items.potion--;
+    if (b.over || !state.items || !(state.items.potion > 0) || b.hero.hp >= b.hero.maxHp || (b.potions || 0) >= POTION_LIMIT) return false;
+    state.items.potion--; b.potions = (b.potions || 0) + 1;
     b.hero.hp = Math.min(b.hero.maxHp, b.hero.hp + Math.round(b.hero.maxHp * 0.5));
     return true;
   }
@@ -197,6 +200,16 @@
     var mult = Math.round((1 + 0.1 * Math.min(s, 10)) * 10) / 10;
     return { xp: Math.round((correct * 10 + 100) * mult), gold: Math.round(30 * mult), mult: mult };
   }
+  // Perkiraan hadiah (20/20 benar) dengan streak setelah misi hari ini.
+  function dailyPreview(state, today) {
+    today = today || new Date();
+    var proj = { streak: state.streak, lastDay: state.lastDay };
+    if (!MM.store.doneToday(state, today) && state.lastDay !== MM.store.dateKey(today)) {
+      proj.streak = state.lastDay === MM.store.dateKey(MM.store.addDays(today, -1)) ? state.streak + 1 : 1;
+      proj.lastDay = MM.store.dateKey(today);
+    }
+    return dailyReward(proj, 20, 20, today);
+  }
   function arenaXp(correct) { return correct * 5; }
 
   MM.rpg = {
@@ -204,6 +217,6 @@
     item: item, areaOf: areaOf, xpToNext: xpToNext, levelInfo: levelInfo, heroStats: heroStats, avatar: avatar,
     addXp: addXp, nodes: nodes, monsterFor: monsterFor, startBattle: startBattle, nextProblem: nextProblem,
     answer: answer, usePotion: usePotion, finishBattle: finishBattle, buy: buy, equip: equip,
-    dailyReward: dailyReward, arenaXp: arenaXp
+    dailyReward: dailyReward, dailyPreview: dailyPreview, arenaXp: arenaXp, POTION_LIMIT: POTION_LIMIT
   };
 })();
